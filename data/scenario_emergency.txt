@@ -1,0 +1,8 @@
+# Changes to apply while the program runs (menu 8 road status, menu 9 shelter), or with applyScenario()
+# ROAD codeA codeB NEWSTATUS   or   SHELTER code UNSAFE      (codes from campus_small.txt)
+# All of these are planning assumptions for testing, not real events.
+ROAD FCSE_FEE J22 HAZARDOUS
+ROAD MESS1 J17 HAZARDOUS
+ROAD J4 J8 BLOCKED
+ROAD J26 GATE1 CONGESTED
+SHELTER S_PLAZA UNSAFE

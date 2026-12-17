@@ -1,11 +1,13 @@
-// avl.h - AVL tree index: ID -> array index (Duaan)
+// avl.h - AVL tree index: key -> array index (Duaan)
+// Keys used:  location codes ("FCSE_FEE" -> 45), so the user can type a code instead of a number;
+//             incident keys from incidentKey(id) ("I007" -> index in incidents[]).
 #ifndef AVL_H
 #define AVL_H
 
 #include <string>
 
 struct AVLNode {
-    std::string key;         // e.g. "L05", "S3", "I11"
+    std::string key;
     int value;               // index in its array
     int height;
     AVLNode* left;

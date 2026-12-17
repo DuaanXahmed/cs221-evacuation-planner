@@ -2,18 +2,20 @@
 #ifndef HEAP_H
 #define HEAP_H
 
+#include <string>
 #include "models.h"
 
-// Priority rule: severity * 1000 + people (severity always dominates).
-// Tie -> earlier timeReceived goes first.
-int computePriority(int severity, int people);
+// Order rule (used by higher()): higher severity first; same severity -> more people affected first;
+// still equal -> earlier timeReceived first.
+// computePriority() = severity * 1000 + affected, only for printing.
+int computePriority(int severity, int affected);
 
 class IncidentHeap {
 private:
     Incident* data[MAX_INCIDENTS];   // pointers into CampusData::incidents
     int count;
 
-    static bool higher(const Incident* a, const Incident* b);  // applies the rule
+    static bool higher(const Incident* a, const Incident* b);  // applies the order rule
     void heapifyUp(int i);
     void heapifyDown(int i);
 
@@ -23,8 +25,8 @@ public:
     bool insert(Incident* inc);                 // O(log n)
     Incident* extractMax();                     // O(log n), nullptr if empty
     Incident* peek() const;                     // nullptr if empty
-    bool updatePriority(const std::string& id, int newPriority);  // O(n) find + O(log n)
-    bool removeById(const std::string& id);     // for cancel
+    bool updatePriority(int incidentId, int newSeverity, int newAffected);  // O(n) find + O(log n)
+    bool removeById(int incidentId);            // for cancel
     void rebuild();                             // O(n) build-heap
 
     bool isEmpty() const;
