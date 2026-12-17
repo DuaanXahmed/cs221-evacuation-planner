@@ -1,3 +1,19 @@
+<!-- KML ka matlab hai Keyhole Markup Language. Ye ek XML text file hai jisme map ki jagahein (latitude/longitude) save hoti hain. Google Earth aur Google My Maps isi format mein data save aur export karte hain.
+
+Isme kya hota hai
+
+Point: ek jagah, jaise ek building ka marker.
+Line: raasta ya road, jo kai coordinates ko jorti hai.
+Polygon: ek area, jaise building ya shelter ki boundary.
+Har cheez <Placemark> tag mein hoti hai, aur uske andar naam aur <coordinates> likhe hote hain. -->
+
+
+<!-- data/giki.kml mein GIKI campus ka map hai: buildings, raaste aur shelters.
+tools/kml_to_dataset.py isse lengths aur areas nikalti hai, phir formulas lagati hai:
+walk time = length ÷ 1.3 m/s
+shelter capacity = area se
+Is tarah campus_small.txt aur dono .csv files bani hain.
+C++ program KML ko kabhi nahi parhta. Ye sirf dataset ka source hai. -->
 <?xml version='1.0' encoding='UTF-8'?>
 <kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2" xmlns:kml="http://www.opengis.net/kml/2.2" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:ex="http://earth.google.com/kml/ext">
 <Document id="1GxI--n6I8KOaVBhIXhBigA6dDYiM23PP">

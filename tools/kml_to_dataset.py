@@ -1,3 +1,7 @@
+# tools/kml_to_dataset.py: Google Earth wali map (data/giki.kml) ko hamare format mein badalti hai, aur data/campus_small.txt + dono .csv files isi ne banayi thin.
+# Saari values isi ke formulas se aayi hain: walking time = length ÷ 1.3 m/s, road capacity = 3 m × 40 log/min, aur shelter capacity.
+# Dec mein OSM footpaths aur Faculty Club roads add karte waqt maine isi script ko change kiya tha.
+# tools/draw_campus_small.py: data se report/giki_campus_map.png (campus ka map) banati hai.
 """Convert the GIKI Google Earth KML into campus_small.txt (CS221 evacuation planner format).
 
 Usage: python3 kml_to_dataset.py giki.kml outdir

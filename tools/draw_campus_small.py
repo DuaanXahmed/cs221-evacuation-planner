@@ -1,3 +1,4 @@
+# this file is doing : data se report/giki_campus_map.png (campus ka map) banati hai.
 """Draw the campus_small network (same look as giki_campus_map.png).
 
 Usage: python3 draw_campus_small.py <folder with campus_small_*.csv and giki.kml> [output.png]
