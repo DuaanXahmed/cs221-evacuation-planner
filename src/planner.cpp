@@ -1,6 +1,7 @@
 // planner.cpp - shelter allocation + team assignment (Sadaan)
 #include "planner.h"
 #include "loader.h"     // displayName, teamTypeName
+#include "color.h"
 #include <iostream>
 
 using std::cout;
@@ -33,10 +34,10 @@ int allocateEvacuees(CampusData& d, Graph& g, int fromLoc) {
     if (fromLoc < 0 || fromLoc >= d.locCount) return 0;
     int remaining = d.locations[fromLoc].people - allocatedFrom(d, fromLoc);
     if (remaining <= 0) {
-        cout << "  " << labelOf(d, fromLoc) << ": everyone already has a shelter\n";
+        cout << "  " << paint(labelOf(d, fromLoc), C_PLANNER) << ": everyone already has a shelter\n";
         return 0;
     }
-    cout << "  " << labelOf(d, fromLoc) << ": " << remaining << " people to place\n";
+    cout << "  " << paint(labelOf(d, fromLoc), C_PLANNER) << ": " << remaining << " people to place\n";
 
     int* dist = new int[d.locCount];
     int* parent = new int[d.locCount];
@@ -58,16 +59,16 @@ int allocateEvacuees(CampusData& d, Graph& g, int fromLoc) {
         int cost = dist[S.locIndex];
         cout << "    " << codeOf(d, S.locIndex) << "  " << cost << " s  ";
         if (!S.safe) {
-            cout << "SKIPPED: shelter is unsafe\n";
+            cout << paint("SKIPPED: shelter is unsafe", C_WARN) << "\n";
             continue;
         }
         int space = S.capacity - S.occupancy;
         if (space <= 0) {
-            cout << "SKIPPED: shelter is full (" << S.occupancy << "/" << S.capacity << ")\n";
+            cout << paint("SKIPPED: shelter is full", C_WARN) << " (" << S.occupancy << "/" << S.capacity << ")\n";
             continue;
         }
         if (d.allocCount >= MAX_ALLOCATIONS) {
-            cout << "SKIPPED: allocation list is full\n";
+            cout << paint("SKIPPED: allocation list is full", C_WARN) << "\n";
             break;
         }
         int take = (remaining < space) ? remaining : space;
@@ -80,14 +81,14 @@ int allocateEvacuees(CampusData& d, Graph& g, int fromLoc) {
         A.routeCost = cost;
         A.active = true;
         addRouteLoad(g, fromLoc, S.locIndex, parent, take);
-        cout << "-> " << take << " assigned (" << S.occupancy << "/" << S.capacity << ")\n";
+        cout << paint("-> " + std::to_string(take) + " assigned", C_OK) << " (" << S.occupancy << "/" << S.capacity << ")\n";
     }
 
     if (remaining > 0) {
         bool anyReachable = false;
         for (int s = 0; s < d.shelterCount; s++)
             if (dist[d.shelters[s].locIndex] < INF) anyReachable = true;
-        cout << "    NOT SERVED: " << remaining << " people ("
+        cout << "    " << paint("NOT SERVED:", C_BAD) << " " << remaining << " people ("
              << (anyReachable ? "every shelter it can reach is full or unsafe" : "no route to any shelter") << ")\n";
     }
     delete[] dist;
@@ -103,7 +104,7 @@ int allocateAll(CampusData& d, Graph& g) {
         unserved += allocateEvacuees(d, g, loc);
         buildings++;
     }
-    cout << "[ALLOCATE] " << buildings << " buildings processed, " << unserved << " people not served\n";
+    cout << paint("[ALLOCATE]", C_PLANNER) << " " << buildings << " buildings processed, " << unserved << " people not served\n";
     return unserved;
 }
 
@@ -129,7 +130,7 @@ static void refreshRoutes(CampusData& d, Graph& g, bool print) {
             int sLoc = d.shelters[A.shelterIndex].locIndex;
             if (dist[sLoc] >= INF) {                 // the route is cut
                 if (print)
-                    cout << "  [REROUTE] " << codeOf(d, loc) << " -> " << codeOf(d, sLoc) << ": no route any more, "
+                    cout << "  " << paint("[REROUTE]", C_PLANNER) << " " << codeOf(d, loc) << " -> " << codeOf(d, sLoc) << ": no route any more, "
                          << A.people << " people must move\n";
                 A.active = false;
                 d.shelters[A.shelterIndex].occupancy -= A.people;
@@ -139,7 +140,7 @@ static void refreshRoutes(CampusData& d, Graph& g, bool print) {
             }
             if (dist[sLoc] != A.routeCost) {
                 if (print)
-                    cout << "  [REROUTE] " << codeOf(d, loc) << " -> " << codeOf(d, sLoc) << " (" << A.people
+                    cout << "  " << paint("[REROUTE]", C_PLANNER) << " " << codeOf(d, loc) << " -> " << codeOf(d, sLoc) << " (" << A.people
                          << " people): " << A.routeCost << " s -> " << dist[sLoc] << " s\n";
                 A.routeCost = dist[sLoc];
                 changed++;
@@ -154,17 +155,17 @@ static void refreshRoutes(CampusData& d, Graph& g, bool print) {
     delete[] moveAgain;
     if (!print) return;
     if (d.allocCount == 0) {
-        cout << "  [REROUTE] no evacuation plan yet (use option 4 to allocate)\n";
+        cout << "  " << paint("[REROUTE]", C_PLANNER) << " no evacuation plan yet (use option 4 to allocate)\n";
         return;
     }
-    if (changed == 0) cout << "  [REROUTE] no evacuation route changed\n";
+    if (changed == 0) cout << "  " << paint("[REROUTE]", C_PLANNER) << " no evacuation route changed\n";
     int left = 0;                                    // remind the user about people still waiting
     for (int loc = 0; loc < d.locCount; loc++) {
         if (d.locations[loc].type != BUILDING) continue;
         int w = d.locations[loc].people - allocatedFrom(d, loc);
         if (w > 0) left += w;
     }
-    if (left > 0) cout << "  [INFO] " << left << " people still have no shelter (use option 4 to place them)\n";
+    if (left > 0) cout << "  " << paint("[INFO]", C_PLANNER) << " " << left << " people still have no shelter (use option 4 to place them)\n";
 }
 
 void rerouteAll(CampusData& d, Graph& g) { refreshRoutes(d, g, true); }
@@ -174,11 +175,11 @@ bool changeShelterCapacity(CampusData& d, Graph& g, int shelterIndex, int newCap
     Shelter& S = d.shelters[shelterIndex];
     S.capacity = newCapacity;
     if (S.occupancy <= newCapacity) {
-        cout << "[OK] " << codeOf(d, S.locIndex) << " now " << S.occupancy << "/" << S.capacity << "\n";
+        cout << paint("[OK]", C_OK) << " " << codeOf(d, S.locIndex) << " now " << S.occupancy << "/" << S.capacity << "\n";
         return true;
     }
     int excess = S.occupancy - newCapacity;
-    cout << "[WARN] " << codeOf(d, S.locIndex) << " has " << S.occupancy << " people > new capacity " << newCapacity
+    cout << paint("[WARN]", C_WARN) << " " << codeOf(d, S.locIndex) << " has " << S.occupancy << " people > new capacity " << newCapacity
          << ": moving " << excess << " people\n";
     bool* moveAgain = new bool[d.locCount];
     for (int i = 0; i < d.locCount; i++) moveAgain[i] = false;
@@ -196,7 +197,7 @@ bool changeShelterCapacity(CampusData& d, Graph& g, int shelterIndex, int newCap
     for (int loc = 0; loc < d.locCount; loc++)
         if (moveAgain[loc]) allocateEvacuees(d, g, loc);
     delete[] moveAgain;
-    cout << "[OK] " << codeOf(d, S.locIndex) << " now " << S.occupancy << "/" << S.capacity << "\n";
+    cout << paint("[OK]", C_OK) << " " << codeOf(d, S.locIndex) << " now " << S.occupancy << "/" << S.capacity << "\n";
     return true;
 }
 
@@ -205,10 +206,10 @@ bool setShelterSafe(CampusData& d, Graph& g, int shelterIndex, bool safe) {
     Shelter& S = d.shelters[shelterIndex];
     S.safe = safe;
     if (safe) {
-        cout << "[OK] " << codeOf(d, S.locIndex) << " is SAFE again (new allocations can use it)\n";
+        cout << paint("[OK]", C_OK) << " " << codeOf(d, S.locIndex) << " is SAFE again (new allocations can use it)\n";
         return true;
     }
-    cout << "[UNSAFE] " << codeOf(d, S.locIndex) << " is now UNSAFE: moving " << S.occupancy << " people\n";
+    cout << paint("[UNSAFE]", C_WARN) << " " << codeOf(d, S.locIndex) << " is now UNSAFE: moving " << S.occupancy << " people\n";
     bool* moveAgain = new bool[d.locCount];
     for (int i = 0; i < d.locCount; i++) moveAgain[i] = false;
     for (int i = 0; i < d.allocCount; i++) {
@@ -263,11 +264,11 @@ int assignTeam(CampusData& d, const Graph& g, int incidentIndex) {
     for (int t = 0; t < d.teamCount; t++) {         // show every team and why it was or was not chosen
         const Team& T = d.teams[t];
         cout << "    " << T.code << " (" << teamTypeName(T.type) << ") at " << codeOf(d, T.locIndex) << ": ";
-        if (T.status == TEAM_BUSY) cout << "BUSY with incident " << T.incidentIndex << "\n";
-        else if (dist[T.locIndex] >= INF) cout << "free, but no route\n";
+        if (T.status == TEAM_BUSY) cout << paint("BUSY", C_WARN) << " with incident " << T.incidentIndex << "\n";
+        else if (dist[T.locIndex] >= INF) cout << paint("free, but no route", C_WARN) << "\n";
         else {
             cout << "free, " << dist[T.locIndex] << " s away" << (teamSuits(T.type, inc.kind) ? "" : " (not the right type)");
-            cout << (t == chosen ? "  <- ASSIGNED" : "") << "\n";
+            cout << (t == chosen ? paint("  <- ASSIGNED", C_OK) : std::string("")) << "\n";
         }
     }
     delete[] dist;
@@ -285,11 +286,11 @@ bool assignChosenTeam(CampusData& d, const Graph& g, int incidentIndex, int team
     Incident& inc = d.incidents[incidentIndex];
     Team& T = d.teams[teamIndex];
     if (T.status == TEAM_BUSY) {
-        cout << "[REJECTED] " << T.code << " is already busy with incident " << T.incidentIndex << "\n";
+        cout << paint("[REJECTED]", C_BAD) << " " << T.code << " is already busy with incident " << T.incidentIndex << "\n";
         return false;
     }
     if (inc.status != WAITING) {
-        cout << "[REJECTED] incident " << inc.id << " is not waiting for a team\n";
+        cout << paint("[REJECTED]", C_BAD) << " incident " << inc.id << " is not waiting for a team\n";
         return false;
     }
     int* dist = new int[d.locCount];
@@ -299,14 +300,14 @@ bool assignChosenTeam(CampusData& d, const Graph& g, int incidentIndex, int team
     delete[] dist;
     delete[] parent;
     if (c >= INF) {
-        cout << "[REJECTED] " << T.code << " has no route to the incident\n";
+        cout << paint("[REJECTED]", C_BAD) << " " << T.code << " has no route to the incident\n";
         return false;
     }
     T.status = TEAM_BUSY;
     T.incidentIndex = incidentIndex;
     inc.status = DISPATCHED;
     inc.teamIndex = teamIndex;
-    cout << "[OK] " << T.code << " -> incident " << inc.id << " (" << c << " s away)\n";
+    cout << paint("[OK]", C_OK) << " " << T.code << " -> incident " << inc.id << " (" << c << " s away)\n";
     return true;
 }
 

@@ -1,6 +1,7 @@
 // main.cpp - menu and program state (Duaan)
 // Run from the project folder:  ./planner            (reads data/campus_small.txt)
 //                         or:   ./planner other.txt
+#include "color.h"
 #include <iomanip>
 #include <iostream>
 #include <string>
@@ -35,7 +36,7 @@ string campusFile = CAMPUS_FILE_DEFAULT;
 
 // Reads one line (spaces at both ends removed). Returns false when input has ended.
 bool readLine(const string& prompt, string& out) {
-    cout << prompt;
+    cout << paint(prompt, C_PROMPT);
     if (!getline(cin, out)) {
         inputEnded = true;
         cout << "\n";
@@ -58,7 +59,7 @@ bool readInt(const string& prompt, int lo, int hi, int& out) {
     string s;
     while (readLine(prompt, s)) {
         if (toInt(s, out) && out >= lo && out <= hi) return true;
-        cout << "  [REJECTED] enter a number from " << lo << " to " << hi << "\n";
+        cout << "  " << paint("[REJECTED]", C_BAD) << " enter a number from " << lo << " to " << hi << "\n";
     }
     return false;
 }
@@ -71,7 +72,7 @@ int readLocation(const string& prompt) {
     int id;
     if (toInt(s, id) && id >= 0 && id < campus.locCount) return id;
     int idx = codeIndex.search(s);                  // AVL lookup: code -> index
-    if (idx == -1) cout << "  [REJECTED] unknown location code '" << s << "'\n";
+    if (idx == -1) cout << "  " << paint("[REJECTED]", C_BAD) << " unknown location code '" << s << "'\n";
     return idx;
 }
 
@@ -83,11 +84,11 @@ int readIncident(const string& prompt) {
     if (!s.empty() && s[0] == 'I') s = s.substr(1);  // accept "I003" or "3"
     int id;
     if (!toInt(s, id)) {
-        cout << "  [REJECTED] not an incident number\n";
+        cout << "  " << paint("[REJECTED]", C_BAD) << " not an incident number\n";
         return -1;
     }
     int idx = incidentIndex.search(incidentKey(id)); // AVL lookup: key -> index
-    if (idx == -1) cout << "  [REJECTED] no incident " << id << "\n";
+    if (idx == -1) cout << "  " << paint("[REJECTED]", C_BAD) << " no incident " << id << "\n";
     return idx;
 }
 
@@ -128,7 +129,7 @@ void showMap() {
     if (!readLine("Show the roads of which place? (code, or Enter to skip): ", s) || s.empty()) return;
     int loc = codeIndex.search(upper(s));
     if (loc == -1) {
-        cout << "  [REJECTED] unknown code\n";
+        cout << "  " << paint("[REJECTED]", C_BAD) << " unknown code\n";
         return;
     }
     for (int v = 0; v < campus.locCount; v++) {
@@ -146,20 +147,20 @@ void reachability() {
     if (loc == -1) return;
     bool visited[MAX_LOCATIONS];
     int reached = graph->bfsReachable(loc, visited);
-    cout << "[BFS] From " << code(loc) << " you can reach " << reached << " places (without walking through buildings)\n";
-    cout << "[BFS] Shelters reachable:";
+    cout << paint("[BFS]", C_GRAPH) << " From " << code(loc) << " you can reach " << reached << " places (without walking through buildings)\n";
+    cout << paint("[BFS]", C_GRAPH) << " Shelters reachable:";
     int count = 0;
     for (int s = 0; s < campus.shelterCount; s++) {
         int sl = campus.shelters[s].locIndex;
         if (!visited[sl]) continue;
-        cout << " " << code(sl) << (campus.shelters[s].safe ? "" : "(UNSAFE)");
+        cout << " " << code(sl) << (campus.shelters[s].safe ? string("") : paint("(UNSAFE)", C_WARN));
         count++;
     }
-    cout << (count == 0 ? " NONE" : "") << " (" << count << "/" << campus.shelterCount << ")\n";
+    cout << (count == 0 ? paint(" NONE", C_BAD) : string("")) << " (" << count << "/" << campus.shelterCount << ")\n";
 
     int comp[MAX_LOCATIONS];
     int zones = graph->dfsComponents(comp);
-    cout << "[DFS] The map has " << zones << " connected zone(s) (blocked roads not counted)\n";
+    cout << paint("[DFS]", C_GRAPH) << " The map has " << zones << " connected zone(s) (blocked roads not counted)\n";
     for (int z = 0; z < zones && zones > 1; z++) {
         int places = 0, people = 0;
         bool hasSafeShelter = false;
@@ -171,7 +172,7 @@ void reachability() {
         }
         cout << "  zone " << z << ": " << places << " places, " << people << " people";
         if (!hasSafeShelter) {
-            cout << "  -> NO safe shelter:";
+            cout << "  " << paint("-> NO safe shelter:", C_BAD);
             for (int i = 0; i < campus.locCount; i++)
                 if (comp[i] == z && campus.locations[i].type != JUNCTION) cout << " " << code(i);
         }
@@ -191,7 +192,7 @@ void routes() {
     for (int s = 0; s < campus.shelterCount; s++) shown[s] = false;
     bool bestMarked = false;
     int reachable = 0;
-    cout << "[DIJKSTRA] Routes from " << code(loc) << " (" << name(loc) << "), nearest first:\n";
+    cout << paint("[DIJKSTRA]", C_GRAPH) << " Routes from " << code(loc) << " (" << name(loc) << "), nearest first:\n";
     for (int k = 0; k < campus.shelterCount; k++) {
         int best = -1;                              // next nearest shelter not shown yet
         for (int s = 0; s < campus.shelterCount; s++) {
@@ -206,15 +207,15 @@ void routes() {
         int len = graph->buildPath(loc, S.locIndex, parent, path);
         cout << "  " << left << setw(9) << code(S.locIndex) << right << setw(5) << dist[S.locIndex] << " s  ";
         for (int i = 0; i < len; i++) cout << code(path[i]) << (i + 1 < len ? " > " : "");
-        if (!S.safe) cout << "  (UNSAFE)";
-        else if (S.occupancy >= S.capacity) cout << "  (FULL)";
+        if (!S.safe) cout << paint("  (UNSAFE)", C_WARN);
+        else if (S.occupancy >= S.capacity) cout << paint("  (FULL)", C_WARN);
         else if (!bestMarked) {
-            cout << "  <- BEST";
+            cout << paint("  <- BEST", C_OK);
             bestMarked = true;
         }
         cout << "\n";
     }
-    if (reachable == 0) cout << "  no route to any shelter\n";
+    if (reachable == 0) cout << "  " << paint("no route to any shelter", C_BAD) << "\n";
     delete[] dist;
     delete[] parent;
 }
@@ -228,7 +229,7 @@ void allocate() {
         int loc = readLocation("Building code: ");
         if (loc == -1) return;
         if (campus.locations[loc].type != BUILDING) {
-            cout << "  [REJECTED] " << code(loc) << " is not a building\n";
+            cout << "  " << paint("[REJECTED]", C_BAD) << " " << code(loc) << " is not a building\n";
             return;
         }
         int left = allocateEvacuees(campus, *graph, loc);
@@ -252,18 +253,18 @@ void incidents() {
         int idx = readIncident("Incident number: ");
         if (idx == -1) return;
         if (campus.incidents[idx].status != WAITING) {
-            cout << "  [REJECTED] only waiting incidents can change\n";
+            cout << "  " << paint("[REJECTED]", C_BAD) << " only waiting incidents can change\n";
             return;
         }
         int sev, aff;
         if (!readInt("New severity (1-5): ", 1, 5, sev) || !readInt("New number of people: ", 0, 100000, aff)) return;
         waiting.updatePriority(campus.incidents[idx].id, sev, aff);   // heap moves it to its new place
-        cout << "[OK] new priority " << campus.incidents[idx].priority << "\n";
+        cout << paint("[OK]", C_OK) << " new priority " << campus.incidents[idx].priority << "\n";
         logEvent("Incident " + to_string(idx) + " changed to severity " + to_string(sev) + ", " + to_string(aff) + " people");
         return;
     }
     if (campus.incidentCount >= MAX_INCIDENTS) {
-        cout << "  [REJECTED] incident list is full\n";
+        cout << "  " << paint("[REJECTED]", C_BAD) << " incident list is full\n";
         return;
     }
     int loc = readLocation("Place code: ");
@@ -273,7 +274,7 @@ void incidents() {
         if (!readLine("Kind (FIRE, GAS_LEAK, MEDICAL, STRUCTURAL, WEATHER): ", kind)) return;
         kind = upper(kind);
         if (kind == "FIRE" || kind == "GAS_LEAK" || kind == "MEDICAL" || kind == "STRUCTURAL" || kind == "WEATHER") break;
-        cout << "  [REJECTED] unknown kind\n";
+        cout << "  " << paint("[REJECTED]", C_BAD) << " unknown kind\n";
     }
     int sev, aff;
     if (!readInt("Severity (1-5): ", 1, 5, sev) || !readInt("People affected: ", 0, 100000, aff)) return;
@@ -294,7 +295,7 @@ void incidents() {
     incidentIndex.verbose = true;                   // show AVL rotations
     incidentIndex.insert(incidentKey(idx), idx);
     incidentIndex.verbose = false;
-    cout << "[OK] incident " << idx << " added. Priority = " << sev << "*1000 + " << aff << " = " << I.priority << "\n";
+    cout << paint("[OK]", C_OK) << " incident " << idx << " added. Priority = " << sev << "*1000 + " << aff << " = " << I.priority << "\n";
     logEvent("New incident " + to_string(idx) + ": " + kind + " at " + code(loc));
 }
 
@@ -313,7 +314,7 @@ void dispatch() {
         for (int i = 0; i < campus.teamCount; i++)
             if (campus.teams[i].code == t) team = i;
         if (team == -1) {
-            cout << "  [REJECTED] unknown team\n";
+            cout << "  " << paint("[REJECTED]", C_BAD) << " unknown team\n";
             return;
         }
         if (assignChosenTeam(campus, *graph, idx, team)) {
@@ -327,17 +328,17 @@ void dispatch() {
         cout << "  no incidents waiting\n";
         return;
     }
-    cout << "[HEAP] Next:";
+    cout << paint("[HEAP]", C_HEAP) << " Next:";
     showIncident(*top);
     int team = assignTeam(campus, *graph, top->id);
     if (team == -1) {
         waiting.insert(top);                        // nobody free: it goes back into the queue
-        cout << "[WAIT] No free team can go. Incident " << top->id << " returned to the queue (" << waiting.size()
+        cout << paint("[WAIT]", C_WARN) << " No free team can go. Incident " << top->id << " returned to the queue (" << waiting.size()
              << " waiting)\n";
         logEvent("Incident " + to_string(top->id) + " waiting: no free team");
         return;
     }
-    cout << "[OK] " << campus.teams[team].code << " -> incident " << top->id << "\n";
+    cout << paint("[OK]", C_OK) << " " << campus.teams[team].code << " -> incident " << top->id << "\n";
     logEvent("Team " + campus.teams[team].code + " sent to incident " + to_string(top->id));
 }
 
@@ -348,10 +349,10 @@ void complete() {
     if (idx == -1) return;
     int team = campus.incidents[idx].teamIndex;
     if (!completeTask(campus, idx)) {
-        cout << "  [REJECTED] incident " << idx << " has no team working on it\n";
+        cout << "  " << paint("[REJECTED]", C_BAD) << " incident " << idx << " has no team working on it\n";
         return;
     }
-    cout << "[OK] incident " << idx << " completed. " << campus.teams[team].code << " is free at "
+    cout << paint("[OK]", C_OK) << " incident " << idx << " completed. " << campus.teams[team].code << " is free at "
          << code(campus.teams[team].locIndex) << "\n";
     cout << "  " << waiting.size() << " incident(s) waiting\n";
     logEvent("Incident " + to_string(idx) + " completed by " + campus.teams[team].code);
@@ -367,7 +368,7 @@ bool applyRoadStatus(int a, int b, RoadStatus s) {  // shared by menu 8 and the 
     }
     if (!undoStack.push(UndoAction{UNDO_ROAD_STATUS, a, b, (int)old})) cout << "  (undo history is full)\n";
     graph->setStatus(a, b, s);
-    cout << "[UPDATE] road " << code(a) << "-" << code(b) << ": " << statusName(old) << " -> " << statusName(s) << "\n";
+    cout << paint("[UPDATE]", C_GRAPH) << " road " << code(a) << "-" << code(b) << ": " << statusName(old) << " -> " << statusName(s) << "\n";
     logEvent("Road " + code(a) + "-" + code(b) + " " + statusName(s));
     return true;
 }
@@ -378,7 +379,7 @@ void roadStatus() {
     int b = readLocation("Road to (code): ");
     if (b == -1) return;
     if (!graph->hasRoad(a, b)) {
-        cout << "  [REJECTED] there is no road between " << code(a) << " and " << code(b) << "\n";
+        cout << "  " << paint("[REJECTED]", C_BAD) << " there is no road between " << code(a) << " and " << code(b) << "\n";
         return;
     }
     cout << "  now: " << statusName(graph->getStatus(a, b)) << "\n";
@@ -404,7 +405,7 @@ void shelter() {
     if (loc == -1) return;
     int si = campus.shelterAt[loc];
     if (si == -1) {
-        cout << "  [REJECTED] " << code(loc) << " is not a shelter\n";
+        cout << "  " << paint("[REJECTED]", C_BAD) << " " << code(loc) << " is not a shelter\n";
         return;
     }
     Shelter& S = campus.shelters[si];
@@ -433,17 +434,17 @@ void undo() {
     if (u.type == UNDO_ROAD_STATUS) {
         RoadStatus now = graph->getStatus(u.a, u.b);
         graph->setStatus(u.a, u.b, (RoadStatus)u.oldValue);
-        cout << "[UNDO] road " << code(u.a) << "-" << code(u.b) << ": " << statusName(now) << " -> "
+        cout << paint("[UNDO]", C_STACK) << " road " << code(u.a) << "-" << code(u.b) << ": " << statusName(now) << " -> "
              << statusName((RoadStatus)u.oldValue) << "\n";
         logEvent("Undo: road " + code(u.a) + "-" + code(u.b) + " " + statusName((RoadStatus)u.oldValue));
         rerouteAll(campus, *graph);
     } else if (u.type == UNDO_SHELTER_CAPACITY) {
-        cout << "[UNDO] shelter " << code(campus.shelters[u.a].locIndex) << " capacity back to " << u.oldValue
+        cout << paint("[UNDO]", C_STACK) << " shelter " << code(campus.shelters[u.a].locIndex) << " capacity back to " << u.oldValue
              << " (people already moved stay where they are)\n";
         changeShelterCapacity(campus, *graph, u.a, u.oldValue);
         logEvent("Undo: shelter " + code(campus.shelters[u.a].locIndex) + " capacity " + to_string(u.oldValue));
     } else {
-        cout << "[UNDO] shelter " << code(campus.shelters[u.a].locIndex) << " back to " << (u.oldValue ? "SAFE" : "UNSAFE") << "\n";
+        cout << paint("[UNDO]", C_STACK) << " shelter " << code(campus.shelters[u.a].locIndex) << " back to " << (u.oldValue ? "SAFE" : "UNSAFE") << "\n";
         setShelterSafe(campus, *graph, u.a, u.oldValue == 1);
         logEvent("Undo: shelter " + code(campus.shelters[u.a].locIndex) + (u.oldValue ? " SAFE" : " UNSAFE"));
     }
@@ -461,11 +462,11 @@ void search() {
     if (isIncident) {
         int id;
         if (!toInt(s.substr(1), id)) {
-            cout << "  [REJECTED] incident number is too big\n";
+            cout << "  " << paint("[REJECTED]", C_BAD) << " incident number is too big\n";
             return;
         }
         int idx = incidentIndex.search(incidentKey(id));
-        cout << "[AVL] searched " << incidentKey(id) << ": " << incidentIndex.lastSearchVisits() << " nodes visited (tree has "
+        cout << paint("[AVL]", C_AVL) << " searched " << incidentKey(id) << ": " << incidentIndex.lastSearchVisits() << " nodes visited (tree has "
              << incidentIndex.size() << " keys, height " << incidentIndex.getHeight() << ")\n";
         if (idx == -1) cout << "  not found\n";
         else showIncident(campus.incidents[idx]);
@@ -478,7 +479,7 @@ void search() {
         return;
     }
     int idx = codeIndex.search(s);
-    cout << "[AVL] searched " << s << ": " << codeIndex.lastSearchVisits() << " nodes visited (tree has " << codeIndex.size()
+    cout << paint("[AVL]", C_AVL) << " searched " << s << ": " << codeIndex.lastSearchVisits() << " nodes visited (tree has " << codeIndex.size()
          << " keys, height " << codeIndex.getHeight() << ")\n";
     if (idx == -1) {
         cout << "  not found\n";
@@ -531,7 +532,7 @@ void reports() {
 
 void performance() {
     if (!generateDataset(300, LARGE_FILE)) {
-        cout << "[ERROR] could not write " << LARGE_FILE << "\n";
+        cout << paint("[ERROR]", C_BAD) << " could not write " << LARGE_FILE << "\n";
         return;
     }
     runPerformanceTest(campusFile, LARGE_FILE);
@@ -548,10 +549,10 @@ void cancel() {
         if (!readInt("Assignment number (#): ", 0, MAX_ALLOCATIONS - 1, i)) return;
         const Allocation& A = campus.allocations[i];
         if (!cancelAllocation(campus, *graph, i)) {
-            cout << "  [REJECTED] no active assignment #" << i << "\n";
+            cout << "  " << paint("[REJECTED]", C_BAD) << " no active assignment #" << i << "\n";
             return;
         }
-        cout << "[OK] assignment #" << i << " cancelled: " << A.people << " people from " << code(A.fromLoc)
+        cout << paint("[OK]", C_OK) << " assignment #" << i << " cancelled: " << A.people << " people from " << code(A.fromLoc)
              << " are waiting again (use option 4 to place them)\n";
         logEvent("Assignment #" + to_string(i) + " cancelled");
         return;
@@ -559,13 +560,13 @@ void cancel() {
     int idx = readIncident("Incident number: ");
     if (idx == -1) return;
     if (!cancelIncident(campus, waiting, idx)) {
-        cout << "  [REJECTED] incident " << idx << " is already completed or cancelled\n";
+        cout << "  " << paint("[REJECTED]", C_BAD) << " incident " << idx << " is already completed or cancelled\n";
         return;
     }
     incidentIndex.verbose = true;                   // show AVL rotations on delete
     incidentIndex.remove(incidentKey(idx));
     incidentIndex.verbose = false;
-    cout << "[OK] incident " << idx << " cancelled and removed from the search index\n";
+    cout << paint("[OK]", C_OK) << " incident " << idx << " cancelled and removed from the search index\n";
     logEvent("Incident " + to_string(idx) + " cancelled");
 }
 
@@ -578,7 +579,7 @@ void scenario() {
         cout << "  no changes applied\n";
         return;
     }
-    cout << "[SCENARIO] " << n << " changes from " << SCENARIO_FILE << "\n";
+    cout << paint("[SCENARIO]", C_LOADER) << " " << n << " changes from " << SCENARIO_FILE << "\n";
     bool roadChanged = false;
     for (int i = 0; i < n; i++)                     // roads first ...
         if (changes[i].isRoad && applyRoadStatus(changes[i].a, changes[i].b, changes[i].status)) roadChanged = true;
@@ -589,8 +590,17 @@ void scenario() {
 
 // ---------------- main ----------------
 
+void printLegend() {                                // which colour means what
+    if (!useColor) return;
+    cout << "Colours by file: " << paint("loader", C_LOADER) << "  " << paint("graph/BFS/DFS", C_GRAPH) << "  "
+         << paint("AVL", C_AVL) << "  " << paint("heap", C_HEAP) << "  " << paint("planner", C_PLANNER) << "  "
+         << paint("reports", C_REPORTS) << "  " << paint("undo", C_STACK) << "  " << paint("event log", C_LOG) << "\n";
+    cout << "Results:         " << paint("green = OK", C_OK) << "  " << paint("yellow = warning", C_WARN) << "  "
+         << paint("red = rejected / error", C_BAD) << "\n";
+}
+
 void printMenu() {
-    cout << "\n================ MENU ================\n"
+    cout << "\n" << paint("================ MENU ================", C_MENU) << "\n"
          << " 1 Campus map             9 Shelter capacity / safety\n"
          << " 2 Reachability (BFS/DFS) 10 Undo last change\n"
          << " 3 Routes (Dijkstra)      11 Search by code (AVL)\n"
@@ -602,8 +612,12 @@ void printMenu() {
 }
 
 int main(int argc, char* argv[]) {
-    if (argc > 1) campusFile = argv[1];
-    cout << "====== CAMPUS EMERGENCY EVACUATION PLANNER ======\n";
+    for (int i = 1; i < argc; i++) {                 // ./planner [--no-color] [campus file]
+        string arg = argv[i];
+        if (arg == "--no-color") useColor = false;
+        else campusFile = arg;
+    }
+    cout << paint("====== CAMPUS EMERGENCY EVACUATION PLANNER ======", C_MENU) << "\n";
     if (!loadCampus(campusFile, campus, graph, codeIndex, incidentIndex)) {
         cout << "Could not load the campus. Run the program from the project folder.\n";
         delete graph;
@@ -611,9 +625,10 @@ int main(int argc, char* argv[]) {
     }
     for (int i = 0; i < campus.incidentCount; i++)
         if (campus.incidents[i].status == WAITING) waiting.insert(&campus.incidents[i]);
-    cout << "[AVL] " << codeIndex.size() << " place codes indexed (tree height " << codeIndex.getHeight() << "), "
+    cout << paint("[AVL]", C_AVL) << " " << codeIndex.size() << " place codes indexed (tree height " << codeIndex.getHeight() << "), "
          << incidentIndex.size() << " incidents indexed\n";
-    cout << "[HEAP] " << waiting.size() << " incidents waiting for a team\n";
+    cout << paint("[HEAP]", C_HEAP) << " " << waiting.size() << " incidents waiting for a team\n";
+    printLegend();
     logEvent("Loaded " + campusFile);
 
     while (!inputEnded) {

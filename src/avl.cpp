@@ -2,6 +2,7 @@
 // A binary search tree that rebalances itself after every insert/delete, so its height stays
 // about log2(n). That makes search, insert and delete O(log n).
 #include "avl.h"
+#include "color.h"
 #include <iostream>
 
 AVLTree::AVLTree() : root(nullptr), count(0), lastVisits(0) {}
@@ -54,19 +55,19 @@ AVLNode* AVLTree::rebalance(AVLNode* n) {
     int bf = balanceFactor(n);
     if (bf > 1) {                                             // left side too tall
         if (balanceFactor(n->left) < 0) {                     // Left-Right case
-            if (verbose) std::cout << "  [AVL] Left-Right rotation at " << n->key << "\n";
+            if (verbose) std::cout << "  " << paint("[AVL]", C_AVL) << " Left-Right rotation at " << n->key << "\n";
             n->left = rotateLeft(n->left);
         } else if (verbose) {                                 // Left-Left case
-            std::cout << "  [AVL] Right rotation (Left-Left case) at " << n->key << "\n";
+            std::cout << "  " << paint("[AVL]", C_AVL) << " Right rotation (Left-Left case) at " << n->key << "\n";
         }
         return rotateRight(n);
     }
     if (bf < -1) {                                            // right side too tall
         if (balanceFactor(n->right) > 0) {                    // Right-Left case
-            if (verbose) std::cout << "  [AVL] Right-Left rotation at " << n->key << "\n";
+            if (verbose) std::cout << "  " << paint("[AVL]", C_AVL) << " Right-Left rotation at " << n->key << "\n";
             n->right = rotateRight(n->right);
         } else if (verbose) {                                 // Right-Right case
-            std::cout << "  [AVL] Left rotation (Right-Right case) at " << n->key << "\n";
+            std::cout << "  " << paint("[AVL]", C_AVL) << " Left rotation (Right-Right case) at " << n->key << "\n";
         }
         return rotateLeft(n);
     }

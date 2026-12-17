@@ -1,6 +1,7 @@
 // eventlog.cpp - singly linked list of events (Ayesha)
 #include "eventlog.h"
 #include <iostream>
+#include "color.h"
 
 EventLog::EventLog() : head(nullptr), tail(nullptr), count(0), nextId(1) {}
 
@@ -58,7 +59,7 @@ void EventLog::print() const {
         return;
     }
     for (EventNode* p = head; p != nullptr; p = p->next)
-        std::cout << "  #" << p->id << "  [t=" << p->time << "]  " << p->text << "\n";
+        std::cout << "  " << paint("#" + std::to_string(p->id) + "  [t=" + std::to_string(p->time) + "]", C_LOG) << "  " << p->text << "\n";
 }
 
 int EventLog::size() const { return count; }

@@ -5,6 +5,7 @@
 #include "planner.h"
 #include "avl.h"
 #include "heap.h"
+#include "color.h"
 #include <chrono>
 #include <iomanip>
 #include <iostream>
@@ -25,7 +26,7 @@ static bool reachesSafeShelter(const CampusData& d, const Graph& g, int loc) {
 // ---------------- assignments ----------------
 
 void reportAssignments(const CampusData& d) {
-    cout << "-- Evacuation assignments (building -> shelter) --\n";
+    cout << paint("-- Evacuation assignments (building -> shelter) --", C_REPORTS) << "\n";
     int rows = 0, people = 0;
     for (int i = 0; i < d.allocCount; i++) {
         const Allocation& A = d.allocations[i];
@@ -43,18 +44,18 @@ void reportAssignments(const CampusData& d) {
 // ---------------- unserved ----------------
 
 void reportUnserved(const CampusData& d, const Graph& g) {
-    cout << "-- People without a shelter --\n";
+    cout << paint("-- People without a shelter --", C_REPORTS) << "\n";
     int total = 0;
     for (int loc = 0; loc < d.locCount; loc++) {
         if (d.locations[loc].type != BUILDING) continue;
         int left = d.locations[loc].people - allocatedFrom(d, loc);
         if (left <= 0) continue;
         cout << "  " << std::left << std::setw(10) << codeOf(d, loc) << std::right << std::setw(5) << left << " people  ("
-             << (reachesSafeShelter(d, g, loc) ? "not allocated yet, or reachable shelters are full"
-                                               : "CUT OFF: no route to any safe shelter") << ")\n";
+             << (reachesSafeShelter(d, g, loc) ? std::string("not allocated yet, or reachable shelters are full")
+                                               : paint("CUT OFF: no route to any safe shelter", C_BAD)) << ")\n";
         total += left;
     }
-    if (total == 0) cout << "  everyone has a shelter\n";
+    if (total == 0) cout << "  " << paint("everyone has a shelter", C_OK) << "\n";
     else cout << "  total " << total << " people\n";
 }
 
@@ -67,7 +68,7 @@ struct ShelterRow {
 static bool fullerFirst(const ShelterRow& a, const ShelterRow& b) { return a.used > b.used; }
 
 void reportShelterUtilization(const CampusData& d) {
-    cout << "-- Shelter utilization (merge sort, fullest first) --\n";
+    cout << paint("-- Shelter utilization (merge sort, fullest first) --", C_REPORTS) << "\n";
     ShelterRow rows[MAX_SHELTERS];
     for (int s = 0; s < d.shelterCount; s++) {
         rows[s].index = s;
@@ -79,7 +80,7 @@ void reportShelterUtilization(const CampusData& d) {
         cout << "  " << std::left << std::setw(10) << codeOf(d, S.locIndex) << std::setw(20)
              << displayName(d.locations[S.locIndex].name) << std::right << std::setw(5) << S.occupancy << "/"
              << std::left << std::setw(6) << S.capacity << std::right << std::setw(5) << std::fixed
-             << std::setprecision(0) << rows[k].used * 100 << "%" << (S.safe ? "" : "  UNSAFE") << "\n";
+             << std::setprecision(0) << rows[k].used * 100 << "%" << (S.safe ? std::string("") : paint("  UNSAFE", C_WARN)) << "\n";
     }
 }
 
@@ -93,7 +94,7 @@ struct RiskRow {
 static bool riskierFirst(const RiskRow& a, const RiskRow& b) { return a.score > b.score; }
 
 void reportHighRiskZones(const CampusData& d, const Graph& g) {
-    cout << "-- High-risk places (insertion sort, highest score first) --\n";
+    cout << paint("-- High-risk places (insertion sort, highest score first) --", C_REPORTS) << "\n";
     cout << "   score = sum of (severity*1000 + people) of open incidents + people without a shelter\n";
     RiskRow* rows = new RiskRow[d.locCount];
     int n = 0;
@@ -118,20 +119,20 @@ void reportHighRiskZones(const CampusData& d, const Graph& g) {
     if (n == 0) cout << "  no open incidents and nobody waiting\n";
     for (int k = 0; k < n && k < 10; k++)
         cout << "  " << std::setw(2) << k + 1 << ". " << std::left << std::setw(10) << codeOf(d, rows[k].loc)
-             << std::right << std::setw(6) << rows[k].score << (rows[k].cutOff ? "  CUT OFF" : "") << "\n";
+             << std::right << std::setw(6) << rows[k].score << (rows[k].cutOff ? paint("  CUT OFF", C_BAD) : std::string("")) << "\n";
     delete[] rows;
 }
 
 // ---------------- teams ----------------
 
 void reportResources(const CampusData& d) {
-    cout << "-- Rescue teams --\n";
+    cout << paint("-- Rescue teams --", C_REPORTS) << "\n";
     for (int t = 0; t < d.teamCount; t++) {
         const Team& T = d.teams[t];
         cout << "  " << std::left << std::setw(6) << T.code << std::setw(10) << teamTypeName(T.type) << "at "
              << std::setw(10) << codeOf(d, T.locIndex) << std::right;
-        if (T.status == TEAM_BUSY) cout << "BUSY with incident " << T.incidentIndex << "\n";
-        else cout << "FREE\n";
+        if (T.status == TEAM_BUSY) cout << paint("BUSY", C_WARN) << " with incident " << T.incidentIndex << "\n";
+        else cout << paint("FREE", C_OK) << "\n";
     }
     int waiting = 0;
     for (int i = 0; i < d.incidentCount; i++)
@@ -148,7 +149,7 @@ struct RoadRow {
 static bool slowerFirst(const RoadRow& a, const RoadRow& b) { return a.minutes > b.minutes; }
 
 void reportBottlenecks(const CampusData& d, const Graph& g) {
-    cout << "-- Bottleneck roads (merge sort, longest queue first) --\n";
+    cout << paint("-- Bottleneck roads (merge sort, longest queue first) --", C_REPORTS) << "\n";
     int n = g.size(), count = 0;
     for (int u = 0; u < n; u++)
         for (int v = u + 1; v < n; v++)
@@ -172,14 +173,14 @@ void reportBottlenecks(const CampusData& d, const Graph& g) {
         const Road& r = g.getRoad(rows[k].u, rows[k].v);
         cout << "  " << std::left << std::setw(9) << codeOf(d, rows[k].u) << "- " << std::setw(9) << codeOf(d, rows[k].v)
              << std::right << std::setw(5) << r.load << " people / " << r.capacity << " per min = " << std::fixed
-             << std::setprecision(1) << rows[k].minutes << " min" << (r.status != OPEN ? "  (" + statusName(r.status) + ")" : "")
+             << std::setprecision(1) << rows[k].minutes << " min" << (r.status != OPEN ? paint("  (" + statusName(r.status) + ")", C_WARN) : std::string(""))
              << "\n";
     }
     delete[] rows;
 }
 
 void reportEventLog(const EventLog& log) {
-    cout << "-- Event log (linked list, " << log.size() << " events) --\n";
+    cout << paint("-- Event log (linked list, " + std::to_string(log.size()) + " events) --", C_REPORTS) << "\n";
     log.print();
 }
 
@@ -275,11 +276,11 @@ static Timing timeDataset(const std::string& file) {
 }
 
 void runPerformanceTest(const std::string& campusFile, const std::string& largeFile) {
-    cout << "-- Performance test (average of 50 runs, microseconds) --\n";
+    cout << paint("-- Performance test (average of 50 runs, microseconds) --", C_REPORTS) << "\n";
     Timing a = timeDataset(campusFile);
     Timing b = timeDataset(largeFile);
     if (!a.ok || !b.ok) {
-        cout << "[ERROR] could not load the test files\n";
+        cout << paint("[ERROR]", C_BAD) << " could not load the test files\n";
         return;
     }
     const std::string names[7] = {"BFS", "DFS (zones)", "Dijkstra", "Heap insert+extract all", "AVL search all codes",

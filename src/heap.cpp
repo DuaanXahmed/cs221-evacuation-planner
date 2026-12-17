@@ -3,6 +3,7 @@
 // The most urgent incident is always at index 0.
 #include "heap.h"
 #include <iostream>
+#include "color.h"
 
 int computePriority(int severity, int affected) { return severity * 1000 + affected; }
 
@@ -102,7 +103,7 @@ void IncidentHeap::print() const {  // prints in dispatch order without changing
     int rank = 1;
     while (!copy.isEmpty()) {
         Incident* x = copy.extractMax();
-        std::cout << "  " << rank++ << ". incident " << x->id << " " << x->kind << "  severity " << x->severity
+        std::cout << "  " << paint(std::to_string(rank++) + ".", C_HEAP) << " incident " << x->id << " " << x->kind << "  severity " << x->severity
                   << ", " << x->affected << " people, priority " << x->priority << "\n";
     }
 }

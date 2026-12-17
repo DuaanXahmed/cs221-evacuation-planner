@@ -1,5 +1,6 @@
 // loader.cpp - read + validate the campus file, scenario file, test-data generator (Ayesha)
 #include "loader.h"
+#include "color.h"
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -80,7 +81,7 @@ std::string incidentKey(int id) {
 }
 
 static void reject(int lineNo, const std::string& why) {
-    std::cout << "[REJECTED] line " << lineNo << ": " << why << "\n";
+    std::cout << paint("[REJECTED]", C_BAD) << " line " << lineNo << ": " << why << "\n";
 }
 
 static Graph* makeGraph(const CampusData& d) {    // build the graph once all locations are known
@@ -94,7 +95,7 @@ static Graph* makeGraph(const CampusData& d) {    // build the graph once all lo
 bool loadCampus(const std::string& file, CampusData& d, Graph*& g, AVLTree& codeIndex, AVLTree& incIndex) {
     std::ifstream in(file);
     if (!in) {
-        std::cout << "[ERROR] cannot open " << file << "\n";
+        std::cout << paint("[ERROR]", C_BAD) << " cannot open " << file << "\n";
         return false;
     }
     // start from empty data
@@ -130,15 +131,15 @@ bool loadCampus(const std::string& file, CampusData& d, Graph*& g, AVLTree& code
         if (sec != -1) {
             int n;
             if (nt != 2 || !toInt(tok[1], n) || n < 0) {
-                std::cout << "[ERROR] line " << lineNo << ": expected \"" << names[sec] << " <count>\"\n";
+                std::cout << paint("[ERROR]", C_BAD) << " line " << lineNo << ": expected \"" << names[sec] << " <count>\"\n";
                 return false;
             }
             if (sec <= section) {
-                std::cout << "[ERROR] line " << lineNo << ": section " << names[sec] << " is out of order\n";
+                std::cout << paint("[ERROR]", C_BAD) << " line " << lineNo << ": section " << names[sec] << " is out of order\n";
                 return false;
             }
             if (section != -1 && got != expected)
-                std::cout << "[WARNING] " << names[section] << " said " << expected << " rows but has " << got << "\n";
+                std::cout << paint("[WARNING]", C_WARN) << " " << names[section] << " said " << expected << " rows but has " << got << "\n";
             if (sec > 0 && g == nullptr) g = makeGraph(d);            // locations are complete now
             section = sec;
             expected = n;
@@ -255,17 +256,17 @@ bool loadCampus(const std::string& file, CampusData& d, Graph*& g, AVLTree& code
         }
     }
     if (section != -1 && got != expected)
-        std::cout << "[WARNING] " << names[section] << " said " << expected << " rows but has " << got << "\n";
+        std::cout << paint("[WARNING]", C_WARN) << " " << names[section] << " said " << expected << " rows but has " << got << "\n";
     if (g == nullptr) g = makeGraph(d);                               // file had only LOCATIONS
     bool ok = true;
     for (int k = 0; k < 5; k++) {
         if (!seen[k]) {
-            std::cout << "[ERROR] section " << names[k] << " is missing\n";
+            std::cout << paint("[ERROR]", C_BAD) << " section " << names[k] << " is missing\n";
             ok = false;
         }
     }
     d.clock = maxTime + 1;                                            // new events come after the file's
-    std::cout << "[LOAD] " << file << ": " << d.locCount << " locations, " << roads << " roads, "
+    std::cout << paint("[LOAD]", C_LOADER) << " " << file << ": " << d.locCount << " locations, " << roads << " roads, "
               << d.shelterCount << " shelters, " << d.teamCount << " teams, " << d.incidentCount
               << " incidents (" << rejected << " rows rejected)\n";
     return ok && d.locCount > 0;
@@ -277,7 +278,7 @@ int loadScenario(const std::string& file, const CampusData& d, const Graph& g, c
                  ScenarioChange out[], int maxOut) {
     std::ifstream in(file);
     if (!in) {
-        std::cout << "[ERROR] cannot open " << file << "\n";
+        std::cout << paint("[ERROR]", C_BAD) << " cannot open " << file << "\n";
         return -1;
     }
     int n = 0, lineNo = 0;
