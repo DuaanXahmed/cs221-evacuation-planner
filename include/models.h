@@ -10,6 +10,7 @@ const int MAX_LOCATIONS = 500;   // campus has 122; performance test uses up to 
 const int MAX_SHELTERS  = 50;
 const int MAX_TEAMS     = 50;
 const int MAX_INCIDENTS = 500;
+const int MAX_ALLOCATIONS = MAX_LOCATIONS * 4;
 const int INF = 1000000000;      // "no route" cost
 
 // ---------- Enums (words used in the data file) ----------
@@ -86,7 +87,7 @@ struct CampusData {
     Shelter    shelters[MAX_SHELTERS];     int shelterCount = 0;
     Team       teams[MAX_TEAMS];           int teamCount = 0;
     Incident   incidents[MAX_INCIDENTS];   int incidentCount = 0;
-    Allocation allocations[MAX_LOCATIONS * 4]; int allocCount = 0;
+    Allocation allocations[MAX_ALLOCATIONS]; int allocCount = 0;
     int shelterAt[MAX_LOCATIONS];          // location index -> index in shelters[], -1 if not a shelter
     int clock = 0;                         // increases with each event
 

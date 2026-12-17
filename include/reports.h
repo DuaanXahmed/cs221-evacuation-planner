@@ -10,15 +10,18 @@
 
 void reportAssignments(const CampusData& d);
 void reportUnserved(const CampusData& d, const Graph& g);
-void reportShelterUtilization(const CampusData& d);              // mergeSort, highest % first
-void reportHighRiskZones(const CampusData& d, const Graph& g);   // insertionSort
+void reportShelterUtilization(const CampusData& d);              // mergeSort, fullest first
+// Risk score of a place = sum of (severity*1000 + affected) of its open incidents + its unserved people.
+// Places cut off from every safe shelter are marked. Sorted with insertionSort, highest first.
+void reportHighRiskZones(const CampusData& d, const Graph& g);
 void reportResources(const CampusData& d);
-// Bottleneck = road load / capacity = minutes needed to clear it; largest first
+// Bottleneck = people routed on a road / its capacity per minute = minutes needed to clear it.
+// Sorted with mergeSort, largest first.
 void reportBottlenecks(const CampusData& d, const Graph& g);
 void reportEventLog(const EventLog& log);
 
 // Runs BFS, DFS, Dijkstra, heap, AVL and both sorts on the campus file and on a generated
-// large file (generateDataset), and prints the times
+// large file (generateDataset), and prints the average time of each
 void runPerformanceTest(const std::string& campusFile, const std::string& largeFile);
 
 #endif

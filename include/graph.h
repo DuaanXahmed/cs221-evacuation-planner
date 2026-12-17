@@ -39,8 +39,8 @@ public:
     void addLoad(int u, int v, int people);
     void clearLoads();
 
-    // Cost rule (seconds): OPEN = baseCost, CONGESTED = baseCost*3/2, HAZARDOUS = baseCost*3,
-    // BLOCKED or NO_ROAD = INF
+    // Cost rule (seconds): OPEN = baseCost, CONGESTED = baseCost x 1.5 rounded = (baseCost*3+1)/2,
+    // HAZARDOUS = baseCost*3, BLOCKED or NO_ROAD = INF
     int  getCost(int u, int v) const;
 
     // ----- Shortest path (Sadaan) -----

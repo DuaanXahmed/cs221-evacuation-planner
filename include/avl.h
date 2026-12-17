@@ -33,12 +33,15 @@ private:
     void preorder(AVLNode* n) const;
     void postorder(AVLNode* n) const;
     void destroy(AVLNode* n);
+    int  checkNode(AVLNode* n, const std::string* lo, const std::string* hi, bool& ok) const;
 
 public:
     bool verbose = false;                    // true -> print rotations
 
     AVLTree();
     ~AVLTree();
+    AVLTree(const AVLTree&) = delete;              // owns its nodes: no copies
+    AVLTree& operator=(const AVLTree&) = delete;
 
     bool insert(const std::string& key, int value);   // false if duplicate
     bool remove(const std::string& key);              // false if not found
@@ -51,6 +54,7 @@ public:
     void printInorder() const;
     void printPreorder() const;
     void printPostorder() const;
+    bool isValid() const;    // self-check: keys in order, every node balanced, heights right (for tests)
 };
 
 #endif

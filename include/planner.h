@@ -1,25 +1,32 @@
 // planner.h - shelter allocation + team assignment (Sadaan)
+// Functions that change who goes where also update the people counted on each road (Graph loads),
+// so they take a non-const Graph&.
 #ifndef PLANNER_H
 #define PLANNER_H
 
+#include <string>
 #include "models.h"
 #include "graph.h"
 #include "heap.h"
 
-// Allocate everyone at building `fromLoc` to shelters (nearest safe shelter with space first).
+// People from building `loc` that already have a shelter (sum of active allocations).
+int  allocatedFrom(const CampusData& d, int loc);
+
+// Allocate everyone still waiting at building `fromLoc` (nearest safe shelter with space first).
 // Skips full/unsafe shelters and prints the reason. Returns people NOT served.
-int  allocateEvacuees(CampusData& d, const Graph& g, int fromLoc);
+int  allocateEvacuees(CampusData& d, Graph& g, int fromLoc);
 
-// Allocate all buildings that have people. Returns total unserved.
-int  allocateAll(CampusData& d, const Graph& g);
+// Allocate all buildings that still have people waiting. Returns total unserved.
+int  allocateAll(CampusData& d, Graph& g);
 
-// Shelter capacity changed: move extra people to the next safe shelter.
-bool changeShelterCapacity(CampusData& d, const Graph& g, int shelterIndex, int newCapacity);
+// Shelter capacity changed: if it now holds too many, the newest allocations move elsewhere.
+bool changeShelterCapacity(CampusData& d, Graph& g, int shelterIndex, int newCapacity);
 
-// Shelter marked unsafe (or safe again): if unsafe, move everyone in it to other safe shelters.
-bool setShelterSafe(CampusData& d, const Graph& g, int shelterIndex, bool safe);
+// Shelter marked unsafe (or safe again): if unsafe, everyone in it is moved to other safe shelters.
+bool setShelterSafe(CampusData& d, Graph& g, int shelterIndex, bool safe);
 
-// Recompute routes for existing allocations after a road change.
+// Recompute routes for existing allocations after a road change and print what changed.
+// Allocations whose shelter can no longer be reached are moved to other shelters.
 void rerouteAll(CampusData& d, Graph& g);
 
 // Team choice: a FREE team whose type suits the incident (teamSuits); nearest by travel time.
@@ -27,13 +34,17 @@ void rerouteAll(CampusData& d, Graph& g);
 bool teamSuits(TeamType t, const std::string& kind);   // FIRE/GAS_LEAK->FIRE, MEDICAL->AMBULANCE, others->any
 int  assignTeam(CampusData& d, const Graph& g, int incidentIndex);
 
-// Mark incident done and free its team. Returns false if invalid.
+// Give a team chosen by the user to a waiting incident. Refuses a busy team (no double assignment),
+// an incident that is not waiting, or a team that cannot reach it. Caller removes it from the heap.
+bool assignChosenTeam(CampusData& d, const Graph& g, int incidentIndex, int teamIndex);
+
+// Mark incident done and free its team (the team is now at the incident's location).
 bool completeTask(CampusData& d, int incidentIndex);
 
-// Cancel one allocation: free its shelter places. Returns false if invalid or already cancelled.
-bool cancelAllocation(CampusData& d, int allocIndex);
+// Cancel one allocation: its people are waiting again (run allocation again to place them).
+bool cancelAllocation(CampusData& d, Graph& g, int allocIndex);
 
-// Cancel an incident: remove it from the heap and free its team if it had one.
+// Cancel an incident: remove it from the heap if waiting, free its team if dispatched.
 bool cancelIncident(CampusData& d, IncidentHeap& h, int incidentIndex);
 
 #endif

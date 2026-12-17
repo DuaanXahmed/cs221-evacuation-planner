@@ -2,3 +2,5 @@
 *.o
 a.out
 build/
+planner
+data/large_300.txt
