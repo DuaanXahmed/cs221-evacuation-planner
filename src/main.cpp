@@ -1,10 +1,21 @@
 // main.cpp - menu and program state (Duaan)
+//
+// WHAT THIS FILE DOES:
+//   It is the "front desk" of the program. It loads the campus, shows the menu, reads what the
+//   user types, and calls the right function in the other files. It also keeps the undo stack
+//   and the event log, so every change can be undone and is written down.
+//
+// Each menu option has its own function below (1 = showMap, 2 = reachability, ...).
+// Every option function starts with "TextColour tc(...)": its output gets the colour of the
+// file that does the work (see color.h).
 // Run from the project folder:  ./planner            (reads data/campus_small.txt)
 //                         or:   ./planner other.txt
 #include "color.h"
+#include <chrono>
 #include <iomanip>
 #include <iostream>
 #include <string>
+#include <thread>
 #include "avl.h"
 #include "eventlog.h"
 #include "graph.h"
@@ -18,6 +29,7 @@
 using namespace std;
 
 // ---------------- program state ----------------
+// Global variables: made once when the program starts, used by every menu function.
 CampusData campus;                   // every record (large, so it is global, not on the stack)
 Graph* graph = nullptr;              // the campus network
 AVLTree codeIndex;                   // location code  -> location index
@@ -31,8 +43,11 @@ const string CAMPUS_FILE_DEFAULT = "data/campus_small.txt";
 const string SCENARIO_FILE = "data/scenario_emergency.txt";
 const string LARGE_FILE = "data/large_300.txt";
 string campusFile = CAMPUS_FILE_DEFAULT;
+int menuDelay = 4;                   // seconds to wait before the menu is shown again (--no-delay = 0)
 
 // ---------------- input helpers ----------------
+// All input goes through readLine, so "input ended" (Ctrl+D, or the end of an input file)
+// is handled in ONE place: inputEnded becomes true and the menu loop stops cleanly.
 
 // Reads one line (spaces at both ends removed). Returns false when input has ended.
 bool readLine(const string& prompt, string& out) {
@@ -48,6 +63,7 @@ bool readLine(const string& prompt, string& out) {
     return true;
 }
 
+// "fcse_fee" -> "FCSE_FEE" (codes in the file are capitals, so the user may type small letters).
 string upper(string s) {
     for (char& c : s)
         if (c >= 'a' && c <= 'z') c = c - 'a' + 'A';
@@ -70,7 +86,7 @@ int readLocation(const string& prompt) {
     if (!readLine(prompt, s)) return -1;
     s = upper(s);
     int id;
-    if (toInt(s, id) && id >= 0 && id < campus.locCount) return id;
+    if (toInt(s, id) && id >= 0 && id < campus.locCount) return id;   // the user typed a number: use it as the index
     int idx = codeIndex.search(s);                  // AVL lookup: code -> index
     if (idx == -1) cout << "  " << paint("[REJECTED]", C_BAD) << " unknown location code '" << s << "'\n";
     return idx;
@@ -92,11 +108,14 @@ int readIncident(const string& prompt) {
     return idx;
 }
 
+// Short helpers used everywhere below: place index -> its code / its readable name.
 string code(int loc) { return campus.locations[loc].code; }
 string name(int loc) { return displayName(campus.locations[loc].name); }
 
+// Write one line into the event log (linked list) with the current clock time, then move the clock on.
 void logEvent(const string& text) { eventLog.add(campus.clock++, text); }
 
+// Prints one incident on one line, ending with its status.
 void showIncident(const Incident& I) {
     cout << "  incident " << I.id << " (" << incidentKey(I.id) << ") " << I.kind << " at " << code(I.locIndex)
          << ", severity " << I.severity << ", " << I.affected << " people, priority " << I.priority << ", ";
@@ -109,8 +128,10 @@ void showIncident(const Incident& I) {
 }
 
 // ---------------- 1. map ----------------
+// Lists every place (not junctions) and, if asked, the roads of one place with their current cost.
 
 void showMap() {
+    TextColour tc(C_LOADER);   // places come from the campus file (loader colour)
     int roads = 0;
     for (int u = 0; u < campus.locCount; u++)
         for (int v = u + 1; v < campus.locCount; v++)
@@ -132,6 +153,7 @@ void showMap() {
         cout << "  " << paint("[REJECTED]", C_BAD) << " unknown code\n";
         return;
     }
+    TextColour roadColour(C_GRAPH);   // roads come from the graph (graph colour)
     for (int v = 0; v < campus.locCount; v++) {
         if (!graph->hasRoad(loc, v)) continue;
         const Road& r = graph->getRoad(loc, v);
@@ -141,10 +163,14 @@ void showMap() {
 }
 
 // ---------------- 2. reachability ----------------
+// BFS: which places and shelters can be reached from one place.
+// DFS: how many separate zones the map has; zones without a safe shelter are shown in red.
 
 void reachability() {
+    TextColour tc(C_GRAPH);   // output of this function is in the graph colour
     int loc = readLocation("Place code: ");
     if (loc == -1) return;
+    // visited[v] = true if BFS reached place v
     bool visited[MAX_LOCATIONS];
     int reached = graph->bfsReachable(loc, visited);
     cout << paint("[BFS]", C_GRAPH) << " From " << code(loc) << " you can reach " << reached << " places (without walking through buildings)\n";
@@ -158,6 +184,7 @@ void reachability() {
     }
     cout << (count == 0 ? paint(" NONE", C_BAD) : string("")) << " (" << count << "/" << campus.shelterCount << ")\n";
 
+    // comp[v] = zone number of place v (filled by DFS)
     int comp[MAX_LOCATIONS];
     int zones = graph->dfsComponents(comp);
     cout << paint("[DFS]", C_GRAPH) << " The map has " << zones << " connected zone(s) (blocked roads not counted)\n";
@@ -181,10 +208,14 @@ void reachability() {
 }
 
 // ---------------- 3. routes ----------------
+// Dijkstra from one place, then every shelter is listed nearest first with its full route.
+// The nearest shelter that is safe and not full is marked BEST.
 
 void routes() {
+    TextColour tc(C_GRAPH);   // output of this function is in the graph colour
     int loc = readLocation("From place code: ");
     if (loc == -1) return;
+    // dist[v] = walking time to v, parent[v] = previous place on the route (filled by dijkstra)
     int* dist = new int[campus.locCount];
     int* parent = new int[campus.locCount];
     graph->dijkstra(loc, dist, parent);
@@ -221,8 +252,10 @@ void routes() {
 }
 
 // ---------------- 4. allocate ----------------
+// Sends people from one building (or all buildings) to shelters. The work is done in planner.cpp.
 
 void allocate() {
+    TextColour tc(C_PLANNER);   // output of this function is in the planner colour
     int choice;
     if (!readInt("1) one building  2) all buildings: ", 1, 2, choice)) return;
     if (choice == 1) {
@@ -241,8 +274,12 @@ void allocate() {
 }
 
 // ---------------- 5. incidents ----------------
+// 1) register a new incident: added to the incidents array, the heap and the AVL index
+// 2) change a waiting incident: the heap moves it to its new place (updatePriority)
+// 3) show the waiting queue in dispatch order
 
 void incidents() {
+    TextColour tc(C_HEAP);   // output of this function is in the heap colour
     int choice;
     if (!readInt("1) register new incident  2) change a waiting incident  3) show waiting queue: ", 1, 3, choice)) return;
     if (choice == 3) {
@@ -273,12 +310,13 @@ void incidents() {
     while (true) {
         if (!readLine("Kind (FIRE, GAS_LEAK, MEDICAL, STRUCTURAL, WEATHER): ", kind)) return;
         kind = upper(kind);
-        if (kind == "FIRE" || kind == "GAS_LEAK" || kind == "MEDICAL" || kind == "STRUCTURAL" || kind == "WEATHER") break;
+        if (validKind(kind)) break;
         cout << "  " << paint("[REJECTED]", C_BAD) << " unknown kind\n";
     }
     int sev, aff;
     if (!readInt("Severity (1-5): ", 1, 5, sev) || !readInt("People affected: ", 0, 100000, aff)) return;
 
+    // store the new incident in the next free slot of the array; its id is that slot number
     int idx = campus.incidentCount;
     Incident& I = campus.incidents[idx];
     I.id = idx;
@@ -291,6 +329,7 @@ void incidents() {
     I.status = WAITING;
     I.teamIndex = -1;
     campus.incidentCount++;
+    // put it in the heap (most urgent on top) and in the AVL index (so "I<number>" finds it)
     waiting.insert(&I);
     incidentIndex.verbose = true;                   // show AVL rotations
     incidentIndex.insert(incidentKey(idx), idx);
@@ -300,8 +339,11 @@ void incidents() {
 }
 
 // ---------------- 6. dispatch ----------------
+// 1) take the MOST URGENT incident from the heap and send the best team (assignTeam)
+// 2) the user picks the incident and the team (assignChosenTeam)
 
 void dispatch() {
+    TextColour tc(C_HEAP);   // output of this function is in the heap colour
     int choice;
     if (!readInt("1) dispatch the most urgent incident  2) give a chosen team to a chosen incident: ", 1, 2, choice)) return;
     if (choice == 2) {
@@ -330,6 +372,7 @@ void dispatch() {
     }
     cout << paint("[HEAP]", C_HEAP) << " Next:";
     showIncident(*top);
+    // planner.cpp picks the team (incident id == its index, so top->id can be passed as the index)
     int team = assignTeam(campus, *graph, top->id);
     if (team == -1) {
         waiting.insert(top);                        // nobody free: it goes back into the queue
@@ -343,10 +386,13 @@ void dispatch() {
 }
 
 // ---------------- 7. complete ----------------
+// A team finished its incident: the incident is COMPLETED and the team is free again.
 
 void complete() {
+    TextColour tc(C_PLANNER);   // output of this function is in the planner colour
     int idx = readIncident("Incident number: ");
     if (idx == -1) return;
+    // remember the team BEFORE completeTask clears the link, so we can print its name
     int team = campus.incidents[idx].teamIndex;
     if (!completeTask(campus, idx)) {
         cout << "  " << paint("[REJECTED]", C_BAD) << " incident " << idx << " has no team working on it\n";
@@ -359,13 +405,18 @@ void complete() {
 }
 
 // ---------------- 8. road status ----------------
+// Change a road (e.g. BLOCKED). The OLD status is pushed on the undo stack first,
+// then every evacuation route is checked again (rerouteAll in planner.cpp).
 
+// Set road a-b to status s with undo + log. Returns false if the road already had that status.
 bool applyRoadStatus(int a, int b, RoadStatus s) {  // shared by menu 8 and the scenario file
+    TextColour tc(C_GRAPH);   // output of this function is in the graph colour
     RoadStatus old = graph->getStatus(a, b);
     if (old == s) {
         cout << "  road " << code(a) << "-" << code(b) << " is already " << statusName(s) << "\n";
         return false;
     }
+    // save the OLD status first, so undo can put it back
     if (!undoStack.push(UndoAction{UNDO_ROAD_STATUS, a, b, (int)old})) cout << "  (undo history is full)\n";
     graph->setStatus(a, b, s);
     cout << paint("[UPDATE]", C_GRAPH) << " road " << code(a) << "-" << code(b) << ": " << statusName(old) << " -> " << statusName(s) << "\n";
@@ -374,6 +425,7 @@ bool applyRoadStatus(int a, int b, RoadStatus s) {  // shared by menu 8 and the 
 }
 
 void roadStatus() {
+    TextColour tc(C_GRAPH);   // output of this function is in the graph colour
     int a = readLocation("Road from (code): ");
     if (a == -1) return;
     int b = readLocation("Road to (code): ");
@@ -389,18 +441,22 @@ void roadStatus() {
 }
 
 // ---------------- 9. shelter ----------------
+// Change a shelter's capacity, or mark it UNSAFE / SAFE. The old value goes on the undo stack.
 
-void applyShelterSafe(int si, bool safe) {          // shared by menu 9 and the scenario file
+// Mark shelter si safe/unsafe with undo + log. Does nothing (and saves no undo) if it is already so.
+void applyShelterSafe(int si, bool safe) {  // shared by menu 9 and the scenario file
+    TextColour tc(C_PLANNER);   // output of this function is in the planner colour
     if (campus.shelters[si].safe == safe) {
         cout << "  " << code(campus.shelters[si].locIndex) << " is already " << (safe ? "SAFE" : "UNSAFE") << "\n";
         return;
     }
-    undoStack.push(UndoAction{UNDO_SHELTER_SAFE, si, 0, campus.shelters[si].safe ? 1 : 0});
+    if (!undoStack.push(UndoAction{UNDO_SHELTER_SAFE, si, 0, campus.shelters[si].safe ? 1 : 0})) cout << "  (undo history is full)\n";
     setShelterSafe(campus, *graph, si, safe);
     logEvent("Shelter " + code(campus.shelters[si].locIndex) + (safe ? " SAFE" : " UNSAFE"));
 }
 
 void shelter() {
+    TextColour tc(C_PLANNER);   // output of this function is in the planner colour
     int loc = readLocation("Shelter code: ");
     if (loc == -1) return;
     int si = campus.shelterAt[loc];
@@ -415,7 +471,7 @@ void shelter() {
     if (choice == 1) {
         int cap;
         if (!readInt("New capacity: ", 0, 1000000, cap)) return;
-        undoStack.push(UndoAction{UNDO_SHELTER_CAPACITY, si, 0, S.capacity});
+        if (!undoStack.push(UndoAction{UNDO_SHELTER_CAPACITY, si, 0, S.capacity})) cout << "  (undo history is full)\n";
         changeShelterCapacity(campus, *graph, si, cap);
         logEvent("Shelter " + code(loc) + " capacity " + to_string(cap));
     } else {
@@ -424,8 +480,11 @@ void shelter() {
 }
 
 // ---------------- 10. undo ----------------
+// Pops the NEWEST change from the undo stack (LIFO) and puts the old value back.
 
 void undo() {
+    TextColour tc(C_STACK);   // output of this function is in the stack colour
+    // undo works for the three kinds of change saved in models.h (UndoType)
     UndoAction u;
     if (!undoStack.pop(u)) {                        // newest change comes out first (LIFO)
         cout << "  nothing to undo\n";
@@ -451,12 +510,15 @@ void undo() {
 }
 
 // ---------------- 11. search ----------------
+// AVL lookup by code. "I" + digits (I3) searches the incident tree, anything else the place tree.
+// Prints how many nodes were visited, to show that the search is O(log n).
 
 void search() {
+    TextColour tc(C_AVL);   // output of this function is in the avl colour
     string s;
     if (!readLine("Code to search (place like FCSE_FEE, or incident like I3): ", s)) return;
     s = upper(s);
-    bool isIncident = s.size() > 1 && s[0] == 'I';
+    bool isIncident = s.size() > 1 && s[0] == 'I';   // starts with I ...
     for (size_t i = 1; isIncident && i < s.size(); i++)
         if (s[i] < '0' || s[i] > '9') isIncident = false;    // "INCUB" is a place, "I3" an incident
     if (isIncident) {
@@ -501,8 +563,10 @@ void search() {
 }
 
 // ---------------- 12. reports ----------------
+// All reports (reports.cpp), or show / edit / delete one event in the linked-list event log.
 
 void reports() {
+    TextColour tc(C_REPORTS);   // output of this function is in the reports colour
     int choice;
     if (!readInt("1) all reports  2) event log  3) edit an event  4) delete an event: ", 1, 4, choice)) return;
     if (choice == 1) {
@@ -521,16 +585,19 @@ void reports() {
         if (choice == 3) {
             string text;
             if (!readLine("New text: ", text)) return;
-            cout << (eventLog.update(id, text) ? "[OK] event changed\n" : "  [REJECTED] no such event\n");
+            cout << (eventLog.update(id, text) ? paint("[OK]", C_OK) + " event changed\n" : "  " + paint("[REJECTED]", C_BAD) + " no such event\n");
         } else {
-            cout << (eventLog.remove(id) ? "[OK] event deleted\n" : "  [REJECTED] no such event\n");
+            cout << (eventLog.remove(id) ? paint("[OK]", C_OK) + " event deleted\n" : "  " + paint("[REJECTED]", C_BAD) + " no such event\n");
         }
     }
 }
 
 // ---------------- 13. performance ----------------
+// Makes a 300-place test campus, then times every data structure on both files.
 
 void performance() {
+    TextColour tc(C_REPORTS);   // output of this function is in the reports colour
+    // writes data/large_300.txt (same file every time: fixed random seed)
     if (!generateDataset(300, LARGE_FILE)) {
         cout << paint("[ERROR]", C_BAD) << " could not write " << LARGE_FILE << "\n";
         return;
@@ -539,8 +606,10 @@ void performance() {
 }
 
 // ---------------- 14. cancel ----------------
+// 1) cancel one evacuation assignment   2) cancel an incident (also removed from heap and AVL)
 
 void cancel() {
+    TextColour tc(C_PLANNER);   // output of this function is in the planner colour
     int choice;
     if (!readInt("1) cancel an allocation  2) cancel an incident: ", 1, 2, choice)) return;
     if (choice == 1) {
@@ -571,8 +640,12 @@ void cancel() {
 }
 
 // ---------------- 15. scenario file ----------------
+// Applies data/scenario_emergency.txt: road changes first (then one reroute), then shelter changes.
+// It uses the same functions as menus 8 and 9, so every change can be undone and is logged.
 
 void scenario() {
+    TextColour tc(C_LOADER);   // output of this function is in the loader colour
+    // loader.cpp only READS and CHECKS the file; the changes are applied here, one by one
     ScenarioChange changes[100];
     int n = loadScenario(SCENARIO_FILE, campus, *graph, codeIndex, changes, 100);
     if (n <= 0) {
@@ -592,13 +665,25 @@ void scenario() {
 
 void printLegend() {                                // which colour means what
     if (!useColor) return;
-    cout << "Colours by file: " << paint("loader", C_LOADER) << "  " << paint("graph/BFS/DFS", C_GRAPH) << "  "
-         << paint("AVL", C_AVL) << "  " << paint("heap", C_HEAP) << "  " << paint("planner", C_PLANNER) << "  "
-         << paint("reports", C_REPORTS) << "  " << paint("undo", C_STACK) << "  " << paint("event log", C_LOG) << "\n";
+    cout << "Colours by file: " << paint("loader (campus file)", C_LOADER) << "  " << paint("graph (roads, BFS, DFS, Dijkstra)", C_GRAPH)
+         << "  " << paint("AVL", C_AVL) << "  " << paint("heap (incidents)", C_HEAP) << "\n"
+         << "                 " << paint("planner (evacuees, shelters, teams)", C_PLANNER) << "  " << paint("reports", C_REPORTS)
+         << "  " << paint("undo (stack)", C_STACK) << "  " << paint("event log", C_LOG) << "\n";
     cout << "Results:         " << paint("green = OK", C_OK) << "  " << paint("yellow = warning", C_WARN) << "  "
          << paint("red = rejected / error", C_BAD) << "\n";
 }
 
+// Waits menuDelay seconds (counting down) so the output can be read before the menu comes back.
+void waitBeforeMenu() {
+    cout << paint("  menu in", C_LOG);
+    for (int s = menuDelay; s >= 1; s--) {
+        cout << paint(" " + to_string(s) + "..", C_LOG) << flush;   // flush: show it now, not after the wait
+        this_thread::sleep_for(chrono::seconds(1));
+    }
+    cout << "\n";
+}
+
+// The menu itself. Option numbers here must match the switch in main().
 void printMenu() {
     cout << "\n" << paint("================ MENU ================", C_MENU) << "\n"
          << " 1 Campus map             9 Shelter capacity / safety\n"
@@ -611,10 +696,17 @@ void printMenu() {
          << " 8 Road status             0 Exit\n";
 }
 
+// Program start. argc = number of words typed on the command line, argv = those words.
+// Example: "./planner --no-delay" -> argc 2, argv[1] = "--no-delay".
 int main(int argc, char* argv[]) {
-    for (int i = 1; i < argc; i++) {                 // ./planner [--no-color] [campus file]
+    for (int i = 1; i < argc; i++) {                 // ./planner [--no-color] [--no-delay] [campus file]
         string arg = argv[i];
         if (arg == "--no-color") useColor = false;
+        else if (arg == "--no-delay") menuDelay = 0;
+        else if (arg.size() > 1 && arg[0] == '-') {
+            cout << "Unknown option " << arg << ". Use: ./planner [--no-color] [--no-delay] [campus file]\n";
+            return 1;
+        }
         else campusFile = arg;
     }
     cout << paint("====== CAMPUS EMERGENCY EVACUATION PLANNER ======", C_MENU) << "\n";
@@ -623,14 +715,16 @@ int main(int argc, char* argv[]) {
         delete graph;
         return 1;
     }
+    // every incident from the file starts WAITING, so all of them go into the heap
     for (int i = 0; i < campus.incidentCount; i++)
         if (campus.incidents[i].status == WAITING) waiting.insert(&campus.incidents[i]);
-    cout << paint("[AVL]", C_AVL) << " " << codeIndex.size() << " place codes indexed (tree height " << codeIndex.getHeight() << "), "
-         << incidentIndex.size() << " incidents indexed\n";
-    cout << paint("[HEAP]", C_HEAP) << " " << waiting.size() << " incidents waiting for a team\n";
+    cout << paint("[AVL] " + to_string(codeIndex.size()) + " place codes indexed (tree height " + to_string(codeIndex.getHeight())
+                  + "), " + to_string(incidentIndex.size()) + " incidents indexed", C_AVL) << "\n";
+    cout << paint("[HEAP] " + to_string(waiting.size()) + " incidents waiting for a team", C_HEAP) << "\n";
     printLegend();
     logEvent("Loaded " + campusFile);
 
+    // ----- the menu loop: show menu, read a choice, run it, wait, repeat -----
     while (!inputEnded) {
         printMenu();
         int choice;
@@ -653,8 +747,9 @@ int main(int argc, char* argv[]) {
             case 14: cancel(); break;
             case 15: scenario(); break;
         }
+        if (!inputEnded && menuDelay > 0) waitBeforeMenu();
     }
-    cout << "Goodbye.\n";
+    cout << "Goodbye.\n";                         // every TextColour has ended here, so the terminal is back to normal
     delete graph;
     return 0;
 }

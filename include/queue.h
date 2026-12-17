@@ -1,4 +1,15 @@
 // queue.h - circular array queue (Duaan). It is a template, so all the code is in this header.
+//
+// WHAT A QUEUE IS:
+//   A line of items, like people waiting at a counter. Add at the BACK (enqueue),
+//   take from the FRONT (dequeue). First In, First Out = FIFO.
+//
+// WHY "CIRCULAR":
+//   front and rear move forward through the array. When one reaches the end, it jumps back
+//   to index 0 (that is what "% CAP" does). So the free slots at the start get used again
+//   and the array never has to be shifted.
+//   Example with CAP = 4: rear goes 0, 1, 2, 3, then (3 + 1) % 4 = 0 again.
+//
 // Used for: BFS (Graph::bfsReachable).
 #ifndef QUEUE_H
 #define QUEUE_H
@@ -9,10 +20,10 @@ private:
     T items[CAP];
     int front;               // index of the first item
     int rear;                // index where the next item will be written
-    int count;               // number of items in the queue
+    int count;               // number of items in the queue (tells "empty" and "full" apart)
 
 public:
-    Queue() : front(0), rear(0), count(0) {}
+    Queue() : front(0), rear(0), count(0) {}   // starts empty
 
     // Add x at the back. Returns false if full.                   O(1)
     bool enqueue(const T& x) {
@@ -27,7 +38,7 @@ public:
     bool dequeue(T& out) {
         if (isEmpty()) return false;
         out = items[front];
-        front = (front + 1) % CAP;
+        front = (front + 1) % CAP;       // the next item is now the front (wraps around too)
         count--;
         return true;
     }

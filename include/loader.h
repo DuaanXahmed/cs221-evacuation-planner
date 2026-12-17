@@ -1,4 +1,8 @@
 // loader.h - read + validate the campus file (Ayesha)
+//
+// WHAT THIS PART DOES:
+//   Reads the text files line by line, checks every row, and fills CampusData, the Graph and
+//   the two AVL indexes. A bad row is skipped with a clear reason; the program does not crash.
 #ifndef LOADER_H
 #define LOADER_H
 
@@ -20,11 +24,14 @@
 // id equals its row number, road ends exist, no self-loop or duplicate road, cost and capacity > 0,
 // status/type words valid, shelter location has type SHELTER, team/incident location exists,
 // severity 1..5, affected >= 0.
+// Also: codes use CAPITAL letters, digits and '_'; numbers have an upper limit (so sums cannot overflow);
+// team codes are unique; the incident kind is one of the five kinds.
 //
 // Deletes any old graph in g and creates the new one (g = new Graph(n)) after the LOCATIONS section,
 // fills d.shelterAt[], puts every location code into codeIndex and every incident key (incidentKey)
 // into incIndex (both trees should start empty).
 // Returns false if the file cannot be opened, the sections are out of order, or a section is missing.
+// (Graph*& g = a pointer passed by reference, so this function can change main's pointer.)
 bool loadCampus(const std::string& file, CampusData& d, Graph*& g,
                 AVLTree& codeIndex, AVLTree& incIndex);
 
@@ -45,14 +52,15 @@ int loadScenario(const std::string& file, const CampusData& d, const Graph& g, c
 
 // Helpers
 bool toInt(const std::string& s, int& out);                        // whole string must be a number
-bool parseStatus(const std::string& s, RoadStatus& out);
+bool parseStatus(const std::string& s, RoadStatus& out);           // "OPEN" -> OPEN; false if unknown word
 bool parseLocationType(const std::string& s, LocationType& out);   // BUILDING GATE SHELTER JUNCTION
 bool parseTeamType(const std::string& s, TeamType& out);           // AMBULANCE FIRE SECURITY
-std::string statusName(RoadStatus s);
+std::string statusName(RoadStatus s);                              // OPEN -> "OPEN" (for printing)
 std::string locationTypeName(LocationType t);
 std::string teamTypeName(TeamType t);
 std::string displayName(const std::string& fileName);              // "Hostel_10" -> "Hostel 10"
 std::string incidentKey(int id);                                   // 7 -> "I007" (sorts correctly in the AVL)
+bool validKind(const std::string& kind);                            // FIRE GAS_LEAK MEDICAL STRUCTURAL WEATHER
 
 // Writes a random campus of n locations (10..MAX_LOCATIONS) in the SAME five-section format,
 // for the performance test. Always the same file for the same n (fixed random seed).

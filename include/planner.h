@@ -1,4 +1,12 @@
 // planner.h - shelter allocation + team assignment (Sadaan)
+//
+// WHAT THIS PART DOES:
+//   Decides WHO GOES WHERE:
+//   - evacuees: people in each building are sent to the nearest safe shelter that has space
+//     (nearest = shortest walking time from Dijkstra);
+//   - rescue teams: the nearest free team of the right type is sent to an incident.
+//   When a road or shelter changes, it moves the affected people to new routes or shelters.
+//
 // Functions that change who goes where also update the people counted on each road (Graph loads),
 // so they take a non-const Graph&.
 #ifndef PLANNER_H
